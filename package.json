@@ -1,0 +1,22 @@
+{
+  "name": "tictactoe-ai",
+  "version": "1.0.0",
+  "description": "Tic-Tac-Toe game with TensorFlow.js AI",
+  "main": "server.js",
+  "scripts": {
+    "train": "node train.js",
+    "start": "node server.js",
+    "dev": "nodemon server.js"
+  },
+  "dependencies": {
+    "@google/genai": "^1.33.0",
+    "@tensorflow/tfjs-node": "latest",
+    "@xenova/transformers": "^2.17.2",
+    "dotenv": "^17.2.3",
+    "express": "latest",
+    "mongodb": "^7.0.0"
+  },
+  "devDependencies": {
+    "nodemon": "latest"
+  }
+}
