@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Tic-Tac-Toe AI - Model Comparison</title>
+  <title>Tic-Tac-Toe AI - Neural Network vs RAG</title>
   <style>
     * {
       margin: 0;
@@ -27,7 +27,7 @@
       padding: 40px;
       border-radius: 20px;
       box-shadow: 0 20px 60px rgba(0,0,0,0.3);
-      max-width: 600px;
+      max-width: 700px;
       width: 100%;
     }
 
@@ -77,12 +77,6 @@
       box-shadow: 0 4px 12px rgba(102, 126, 234, 0.3);
     }
 
-    .model-selector select:focus {
-      outline: none;
-      border-color: #5568d3;
-      box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.2);
-    }
-
     .model-info {
       display: inline-block;
       margin-top: 10px;
@@ -107,31 +101,47 @@
       text-align: left;
     }
 
-    .stats-row {
-      display: flex;
-      justify-content: space-around;
+    .ai-response {
       margin-top: 15px;
-      padding: 12px;
-      background: rgba(255, 255, 255, 0.5);
-      border-radius: 8px;
+      padding: 15px;
+      background: #e8f5e9;
+      border-radius: 10px;
+      border-left: 4px solid #4caf50;
+      text-align: left;
+      display: none;
     }
 
-    .stat-item {
-      text-align: center;
+    .ai-response.show {
+      display: block;
+      animation: slideIn 0.3s ease;
     }
 
-    .stat-label {
-      font-size: 11px;
-      color: #666;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+    @keyframes slideIn {
+      from {
+        opacity: 0;
+        transform: translateY(-10px);
+      }
+      to {
+        opacity: 1;
+        transform: translateY(0);
+      }
     }
 
-    .stat-value {
-      font-size: 18px;
+    .ai-response-title {
       font-weight: bold;
-      color: #667eea;
-      margin-top: 2px;
+      color: #2e7d32;
+      margin-bottom: 8px;
+      font-size: 14px;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .ai-response-text {
+      color: #1b5e20;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre-wrap;
     }
 
     .board {
@@ -340,20 +350,6 @@
       100% { transform: rotate(360deg); }
     }
 
-    .win-rate {
-      margin-top: 15px;
-      padding: 12px;
-      background: #f8f9fa;
-      border-radius: 8px;
-      font-size: 14px;
-      color: #666;
-    }
-
-    .win-rate strong {
-      color: #333;
-      font-size: 16px;
-    }
-
     @media (max-width: 600px) {
       .container {
         padding: 20px;
@@ -393,27 +389,20 @@
     <div class="model-selector">
       <label for="modelSelect">🤖 Select AI Model:</label>
       <select id="modelSelect">
-        <option value="base">Base Model (Self-play - 21K samples)</option>
-        <option value="external">External UCI Dataset (958 samples)</option>
-        <option value="kaggle">Kaggle 255K Games Dataset 🔥</option>
+        <option value="base">Neural Network (21K samples)</option>
+        <option value="rag">RAG + Gemini (Vector DB + LLM)</option>
       </select>
       <div class="model-info" id="modelInfo">Loading models...</div>
       <div class="model-description" id="modelDescription">
-        Select a model to see training details
+        Select a model to see details
       </div>
-      <div class="stats-row">
-        <div class="stat-item">
-          <div class="stat-label">Games</div>
-          <div class="stat-value" id="totalGames">0</div>
+      
+      <div class="ai-response" id="aiResponse">
+        <div class="ai-response-title">
+          <span>🧠</span>
+          <span>Gemini's Reasoning:</span>
         </div>
-        <div class="stat-item">
-          <div class="stat-label">Your Win %</div>
-          <div class="stat-value" id="winRate">0%</div>
-        </div>
-        <div class="stat-item">
-          <div class="stat-label">Moves</div>
-          <div class="stat-value" id="totalMoves">0</div>
-        </div>
+        <div class="ai-response-text" id="aiResponseText"></div>
       </div>
     </div>
     
@@ -458,7 +447,6 @@
     let scores = { player: 0, ai: 0, draw: 0 };
     let currentModel = 'base';
     let availableModels = [];
-    let totalMoves = 0;
 
     const cells = document.querySelectorAll('.cell');
     const statusEl = document.getElementById('status');
@@ -467,11 +455,12 @@
     const modelSelect = document.getElementById('modelSelect');
     const modelInfo = document.getElementById('modelInfo');
     const modelDescription = document.getElementById('modelDescription');
+    const aiResponse = document.getElementById('aiResponse');
+    const aiResponseText = document.getElementById('aiResponseText');
 
     const modelDescriptions = {
-      base: '🎲 <strong>Self-play Training:</strong> Trained on 5,000 games (21,368 samples) where the AI played against itself using minimax. Mix of 80% optimal and 20% random moves. ~85% accuracy. Easiest to beat.',
-      external: '📊 <strong>UCI Dataset:</strong> Trained on 958 endgame positions from UCI Machine Learning Repository (23KB). Small dataset, limited learning. Easy to beat.',
-      kaggle: '🔥 <strong>Kaggle 255K Games:</strong> Trained on 255,168 complete games from Kaggle! Massive dataset with full game sequences. This AI should be MUCH harder to beat!'
+      base: '🎲 <strong>Neural Network:</strong> Trained on 21,368 samples from self-play games. Uses TensorFlow.js for fast predictions. Probabilistic approach based on pattern recognition.',
+      rag: '🧠 <strong>RAG + Gemini:</strong> Retrieval-Augmented Generation using MongoDB vector database with minimax strategies. Powered by Google Gemini for intelligent move selection with reasoning.'
     };
 
     // Initialize
@@ -506,40 +495,25 @@
       } catch (error) {
         console.error('Error loading models:', error);
         modelInfo.textContent = '❌ Error loading models';
-        modelDescription.innerHTML = '<strong>Could not connect to server.</strong> Make sure the server is running.';
+        modelDescription.innerHTML = '<strong>Could not connect to server.</strong>';
       }
     }
 
     function getModelLabel(model) {
       const labels = {
-        base: 'Base Model (Self-play - 21K samples)',
-        external: 'External UCI Dataset (958 samples)',
-        kaggle: 'Kaggle 255K Games Dataset 🔥'
+        base: 'Neural Network (21K samples)',
+        rag: 'RAG + Gemini (Vector DB + LLM)'
       };
       return labels[model] || model;
     }
 
     function updateModelInfo() {
       const labels = {
-        base: '🟢 Base AI (21K samples)',
-        external: '🔵 UCI Dataset (958 samples)',
-        kaggle: '🔴 Kaggle AI (255K games!)'
+        base: '🟢 Neural Network',
+        rag: '🔮 RAG + Gemini'
       };
       modelInfo.textContent = labels[currentModel] || `Current: ${currentModel}`;
-      modelDescription.innerHTML = modelDescriptions[currentModel] || 'Model loaded successfully';
-      updateStats();
-    }
-
-    function updateStats() {
-      const totalGames = scores.player + scores.ai + scores.draw;
-      document.getElementById('totalGames').textContent = totalGames;
-      
-      const winRate = totalGames > 0 
-        ? Math.round((scores.player / totalGames) * 100)
-        : 0;
-      document.getElementById('winRate').textContent = winRate + '%';
-      
-      document.getElementById('totalMoves').textContent = totalMoves;
+      modelDescription.innerHTML = modelDescriptions[currentModel] || 'Model loaded';
     }
 
     async function handleModelChange() {
@@ -560,7 +534,7 @@
           currentModel = newModel;
           updateModelInfo();
           resetGame();
-          statusEl.textContent = `✅ Switched to ${getModelLabel(newModel)}! Your turn.`;
+          statusEl.textContent = `✅ Switched to ${getModelLabel(newModel)}!`;
         } else {
           statusEl.textContent = '❌ Failed to switch model';
           modelSelect.value = currentModel;
@@ -578,10 +552,11 @@
       
       if (!gameActive || board[index] !== 0) return;
       
+      // Hide previous AI response
+      aiResponse.classList.remove('show');
+      
       // Player move
       makeMove(index, 1, 'X');
-      totalMoves++;
-      updateStats();
       
       if (!gameActive) return;
       
@@ -602,13 +577,17 @@
           setTimeout(() => {
             makeMove(data.move, -1, 'O');
             board = data.board;
-            totalMoves++;
-            updateStats();
+            
+            // Show AI reasoning if RAG model
+            if (currentModel === 'rag' && data.reasoning) {
+              aiResponseText.textContent = data.reasoning;
+              aiResponse.classList.add('show');
+            }
             
             if (data.winner !== null) {
               endGame(data.winner);
             } else {
-              statusEl.textContent = '✨ Your turn! Make your move.';
+              statusEl.textContent = '✨ Your turn!';
               enableBoard();
             }
           }, 600);
@@ -669,13 +648,11 @@
         scores.ai++;
         document.getElementById('aiScore').textContent = scores.ai;
       } else {
-        statusEl.textContent = '🤝 It\'s a draw! Well played!';
+        statusEl.textContent = '🤝 It\'s a draw!';
         statusEl.classList.add('draw');
         scores.draw++;
         document.getElementById('drawScore').textContent = scores.draw;
       }
-      
-      updateStats();
     }
 
     function resetGame() {
@@ -683,6 +660,7 @@
       gameActive = true;
       statusEl.textContent = '✨ Your turn! Make your move.';
       statusEl.classList.remove('winner', 'loser', 'draw');
+      aiResponse.classList.remove('show');
       
       cells.forEach(cell => {
         cell.textContent = '';
@@ -692,14 +670,12 @@
     }
 
     function clearStats() {
-      if (confirm('Are you sure you want to reset all statistics?')) {
+      if (confirm('Reset all statistics?')) {
         scores = { player: 0, ai: 0, draw: 0 };
-        totalMoves = 0;
         document.getElementById('playerScore').textContent = '0';
         document.getElementById('aiScore').textContent = '0';
         document.getElementById('drawScore').textContent = '0';
-        updateStats();
-        statusEl.textContent = '📊 Stats cleared! Start a new game.';
+        statusEl.textContent = '📊 Stats cleared!';
       }
     }
 

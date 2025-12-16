@@ -1,4 +1,4 @@
-// server.js - Express server with 3 AI Models
+// server.js - Express server with only 1 AI Model (Base)
 const express = require('express');
 const tf = require('@tensorflow/tfjs-node');
 const path = require('path');
@@ -7,20 +7,18 @@ const fs = require('fs');
 const app = express();
 const PORT = 3000;
 
-// Store three models
+// Store only the base model
 const models = {
   base: null,      // 85% base model (21K samples)
-  external: null,  // External UCI data (958 samples)
-  kaggle: null     // Kaggle dataset (255K games!)
 };
 
-let currentModel = 'base'; // Default model
+let currentModel = 'base'; // Default model (and only model)
 
 // Middleware
 app.use(express.json());
 app.use(express.static('public'));
 
-// Load all available models
+// Load the base model only
 async function loadModels() {
   console.log('\n🤖 Loading AI Models...\n');
   
@@ -28,59 +26,37 @@ async function loadModels() {
   try {
     if (fs.existsSync('./models/base/model.json')) {
       models.base = await tf.loadLayersModel('file://./models/base/model.json');
-      console.log('✓ Base Model (85% - 21K samples) loaded');
+      console.log('✓ Base Model (85% - 21K samples) loaded from ./models/base/');
     } else if (fs.existsSync('./models/easy/model.json')) {
       models.base = await tf.loadLayersModel('file://./models/easy/model.json');
-      console.log('✓ Base Model (85%) loaded from easy folder');
+      console.log('✓ Base Model (85%) loaded from ./models/easy/');
     } else if (fs.existsSync('./tictactoe-model/model.json')) {
       models.base = await tf.loadLayersModel('file://./tictactoe-model/model.json');
-      console.log('✓ Base Model (85%) loaded from default location');
+      console.log('✓ Base Model (85%) loaded from default location (./tictactoe-model/)');
     }
   } catch (error) {
-    console.log('⚠ Base model not found');
+    console.error('⚠ Error loading Base model:', error.message);
   }
   
-  // Try to load external UCI model
-  try {
-    if (fs.existsSync('./models/external/model.json')) {
-      models.external = await tf.loadLayersModel('file://./models/external/model.json');
-      console.log('✓ External UCI Model (958 samples) loaded');
-    }
-  } catch (error) {
-    console.log('⚠ External UCI model not found');
-  }
-  
-  // Try to load Kaggle model
-  try {
-    if (fs.existsSync('./models/kaggle/model.json')) {
-      models.kaggle = await tf.loadLayersModel('file://./models/kaggle/model.json');
-      console.log('✓ Kaggle Model (255K games!) loaded');
-    }
-  } catch (error) {
-    console.log('⚠ Kaggle model not found - run: node trainBetterExternal.js tictactoe_games.csv');
-  }
-  
-  // Set default to first available model
-  if (models.base) currentModel = 'base';
-  else if (models.kaggle) currentModel = 'kaggle';
-  else if (models.external) currentModel = 'external';
-  else {
-    console.error('\n❌ No models found! Please train a model first.');
-    console.log('\nRun one of these commands:');
-    console.log('  node train.js                              (Base model)');
-    console.log('  node trainExternal.js tictactoe_data.csv   (UCI model)');
-    console.log('  node trainBetterExternal.js tictactoe_games.csv (Kaggle model)\n');
+  // Check if the base model was successfully loaded
+  if (!models.base) {
+    console.error('\n❌ No models found! The Base model is required.');
+    console.log('\nRun the training command:');
+    console.log('  node train.js                              (Base model)\n');
     process.exit(1);
   }
   
+  // Since we only have 'base', currentModel remains 'base'
   console.log(`\n🎯 Current Model: ${currentModel.toUpperCase()}\n`);
 }
 
 // AI prediction function
 function predictMove(board) {
-  const model = models[currentModel];
+  // Since we only have one model, we can directly use models.base
+  const model = models.base;
   
   if (!model) {
+    // This should ideally not happen if loadModels was successful
     throw new Error(`Model "${currentModel}" not loaded`);
   }
   
@@ -131,7 +107,7 @@ function checkWinner(board) {
 
 // API Routes
 
-// Get available models
+// Get available models - now only returns 'base'
 app.get('/api/models', (req, res) => {
   const availableModels = Object.keys(models).filter(key => models[key] !== null);
   res.json({
@@ -140,19 +116,19 @@ app.get('/api/models', (req, res) => {
   });
 });
 
-// Switch model
+// Switch model - this route is effectively useless now but kept for structure
 app.post('/api/switch-model', (req, res) => {
   const { model } = req.body;
   
-  if (!models[model]) {
+  if (model !== 'base' || !models.base) {
     return res.status(400).json({ 
-      error: `Model "${model}" not available`,
-      available: Object.keys(models).filter(key => models[key] !== null)
+      error: `Model "${model}" not available. Only 'base' is loaded.`,
+      available: ['base']
     });
   }
   
-  currentModel = model;
-  console.log(`🔄 Switched to ${model.toUpperCase()} model`);
+  // currentModel is already 'base'
+  console.log(`🔄 Confirmed ${model.toUpperCase()} model is in use`);
   
   res.json({ 
     success: true, 
@@ -217,14 +193,10 @@ loadModels().then(() => {
     console.log(`🎮 Tic-Tac-Toe AI Server running at http://localhost:${PORT}`);
     console.log(`📊 Current Model: ${currentModel.toUpperCase()}`);
     console.log('\nAvailable models:');
+    // Only base model will be listed
     Object.keys(models).forEach(key => {
       if (models[key]) {
-        const labels = {
-          base: 'Base (21K samples - Self-play)',
-          external: 'External UCI (958 samples)',
-          kaggle: 'Kaggle (255K games!) 🔥'
-        };
-        console.log(`  ✓ ${key} - ${labels[key]}`);
+        console.log(`  ✓ ${key} - Base (21K samples - Self-play)`);
       }
     });
     console.log('\nOpen your browser and start playing!\n');
